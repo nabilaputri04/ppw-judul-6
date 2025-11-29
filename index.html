@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #fce7f3 0%, #ffe4e6 50%, #fce7f3 100%);
+        }
+        .dark-mode {
+            background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+        }
+        .loading-spinner {
+            border: 3px solid rgba(251, 207, 232, 0.3);
+            border-top: 3px solid #ec4899;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .suggestion-item:hover {
+            background-color: #fce7f3;
+        }
+        .dark-mode .suggestion-item:hover {
+            background-color: #374151;
+        }
+        
+        /* Dark mode specific styles */
+        body.dark-mode #mainTitle,
+        body.dark-mode #subtitle,
+        body.dark-mode #cityName,
+        body.dark-mode #temperature,
+        body.dark-mode #description,
+        body.dark-mode #updateTime {
+            color: white !important;
+        }
+        
+        body.dark-mode .text-gray-800 {
+            color: white !important;
+        }
+        
+        body.dark-mode .text-gray-600 {
+            color: #d1d5db !important;
+        }
+        
+        body.dark-mode .bg-pink-50 {
+            background-color: #374151 !important;
+        }
+        
+        body.dark-mode .bg-white\/80,
+        body.dark-mode .bg-white {
+            background-color: rgba(31, 41, 55, 0.9) !important;
+        }
+        
+        body.dark-mode .from-pink-50 {
+            background: linear-gradient(to bottom right, #374151, #4b5563) !important;
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen transition-colors duration-300">
+    <div class="max-w-6xl mx-auto p-6">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800 mb-1" id="mainTitle">Dashboard Cuaca</h1>
+                <p class="text-gray-600" id="subtitle">Dapatkan informasi cuaca secara real-time</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="toggleUnit()" class="px-4 py-2 rounded-lg bg-white/80 text-gray-800 shadow-sm hover:shadow-md transition-all" id="unitBtn">
+                    °C
+                </button>
+                <button onclick="toggleTheme()" class="p-2 rounded-lg bg-white/80 text-gray-800 shadow-sm hover:shadow-md transition-all" id="themeBtn">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="relative mb-6">
+            <div class="bg-white/80 backdrop-blur-sm rounded-xl p-4 shadow-lg" id="searchBar">
+                <div class="flex gap-2">
+                    <div class="flex-1 relative">
+                        <input 
+                            type="text" 
+                            id="searchInput" 
+                            placeholder="Cari kota..." 
+                            class="w-full pl-11 pr-4 py-2 bg-pink-50 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-300 text-gray-800"
+                            onkeyup="handleSearchInput(event)"
+                        />
+                        <i class="fas fa-search absolute left-3 top-3 text-gray-500"></i>
+                        <div id="suggestions" class="absolute top-full mt-2 w-full bg-white rounded-lg shadow-lg z-10 max-h-48 overflow-y-auto hidden"></div>
+                    </div>
+                    <button 
+                        onclick="refreshWeather()" 
+                        class="px-4 py-2 bg-gradient-to-r from-pink-400 to-rose-400 text-white rounded-lg hover:from-pink-500 hover:to-rose-500 transition-all" 
+                        id="refreshBtn"
+                    >
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Favorite Cities -->
+        <div id="favoritesContainer" class="mb-6 hidden">
+            <h3 class="text-sm font-semibold text-gray-600 mb-2" id="favTitle">Kota Favorit</h3>
+            <div id="favoritesList" class="flex gap-2 flex-wrap"></div>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading" class="text-center py-12 hidden">
+            <div class="loading-spinner mx-auto"></div>
+        </div>
+
+        <!-- Current Weather -->
+        <div id="currentWeather" class="bg-white/80 backdrop-blur-sm rounded-2xl p-8 shadow-xl mb-6 hidden">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h2 class="text-4xl font-bold text-gray-800 mb-1" id="cityName"></h2>
+                    <p class="text-gray-600" id="updateTime"></p>
+                </div>
+                <button onclick="toggleFavorite()" class="p-2 rounded-full transition-all text-gray-600 hover:text-pink-500" id="favoriteBtn">
+                    <i class="far fa-heart text-2xl"></i>
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between flex-wrap gap-6">
+                <div class="flex items-center gap-6">
+                    <div class="text-6xl text-pink-400" id="weatherIcon"></div>
+                    <div>
+                        <div class="text-6xl font-bold text-gray-800" id="temperature"></div>
+                        <p class="text-xl text-gray-600 capitalize mt-1" id="description"></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-6">
+                    <div class="bg-pink-50 rounded-lg p-4">
+                        <div class="flex items-center gap-2 mb-1">
+                            <i class="fas fa-tint text-blue-400"></i>
+                            <span class="text-gray-600">Kelembaban</span>
+                        </div>
+                        <p class="text-2xl font-bold text-gray-800" id="humidity"></p>
+                    </div>
+                    <div class="bg-pink-50 rounded-lg p-4">
+                        <div class="flex items-center gap-2 mb-1">
+                            <i class="fas fa-wind text-teal-400"></i>
+                            <span class="text-gray-600">Kecepatan Angin</span>
+                        </div>
+                        <p class="text-2xl font-bold text-gray-800" id="windSpeed"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5-Day Forecast -->
+        <div id="forecastContainer" class="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-xl hidden">
+            <h3 class="text-xl font-bold text-gray-800 mb-4" id="forecastTitle">Prakiraan 5 Hari</h3>
+            <div id="forecast" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = '895284fb2d2c50a520ea537456963d9c';
+        let currentCity = 'Jakarta';
+        let currentWeatherData = null;
+        let isCelsius = true;
+        let isDarkMode = false;
+        let favorites = [];
+        let autoRefreshInterval = null;
+
+        const popularCities = [
+            'Jakarta', 'Bandung', 'Surabaya', 'Medan', 'Semarang',
+            'London', 'New York', 'Tokyo', 'Paris', 'Sydney',
+            'Singapore', 'Bangkok', 'Seoul', 'Dubai', 'Berlin'
+        ];
+
+        const weatherIcons = {
+            'Clear': '<i class="fas fa-sun"></i>',
+            'Clouds': '<i class="fas fa-cloud"></i>',
+            'Rain': '<i class="fas fa-cloud-rain"></i>',
+            'Drizzle': '<i class="fas fa-cloud-drizzle"></i>',
+            'Thunderstorm': '<i class="fas fa-bolt"></i>',
+            'Snow': '<i class="fas fa-snowflake"></i>',
+            'Mist': '<i class="fas fa-smog"></i>',
+            'Smoke': '<i class="fas fa-smog"></i>',
+            'Haze': '<i class="fas fa-smog"></i>',
+            'Dust': '<i class="fas fa-smog"></i>',
+            'Fog': '<i class="fas fa-smog"></i>',
+            'Sand': '<i class="fas fa-smog"></i>',
+            'Ash': '<i class="fas fa-smog"></i>',
+            'Squall': '<i class="fas fa-wind"></i>',
+            'Tornado': '<i class="fas fa-tornado"></i>'
+        };
+
+        function convertTemp(temp) {
+            return isCelsius ? Math.round(temp) : Math.round((temp * 9/5) + 32);
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').classList.toggle('hidden', !show);
+        }
+
+        function fetchWeather(city) {
+            showLoading(true);
+            currentCity = city;
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric`, true);
+            
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    const data = JSON.parse(xhr.responseText);
+                    currentWeatherData = data;
+                    displayCurrentWeather(data);
+                    fetchForecast(city);
+                } else {
+                    alert('Kota tidak ditemukan! Silakan coba kota lain.');
+                    showLoading(false);
+                }
+            };
+
+            xhr.onerror = function() {
+                alert('Gagal mengambil data cuaca!');
+                showLoading(false);
+            };
+
+            xhr.send();
+        }
+
+        function fetchForecast(city) {
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${API_KEY}&units=metric`, true);
+            
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    const data = JSON.parse(xhr.responseText);
+                    displayForecast(data);
+                    showLoading(false);
+                }
+            };
+
+            xhr.onerror = function() {
+                console.error('Gagal mengambil data prakiraan!');
+                showLoading(false);
+            };
+
+            xhr.send();
+        }
+
+        function translateWeather(description) {
+            const translations = {
+                'clear sky': 'cerah',
+                'few clouds': 'sedikit berawan',
+                'scattered clouds': 'berawan tersebar',
+                'broken clouds': 'berawan',
+                'overcast clouds': 'mendung',
+                'shower rain': 'hujan deras',
+                'rain': 'hujan',
+                'light rain': 'hujan ringan',
+                'moderate rain': 'hujan sedang',
+                'heavy intensity rain': 'hujan lebat',
+                'thunderstorm': 'hujan petir',
+                'snow': 'salju',
+                'mist': 'kabut',
+                'smoke': 'asap',
+                'haze': 'kabut asap',
+                'dust': 'berdebu',
+                'fog': 'berkabut',
+                'sand': 'berpasir',
+                'ash': 'abu vulkanik',
+                'squall': 'angin kencang',
+                'tornado': 'tornado'
+            };
+            return translations[description.toLowerCase()] || description;
+        }
+
+        function displayCurrentWeather(data) {
+            const container = document.getElementById('currentWeather');
+            container.classList.remove('hidden');
+
+            document.getElementById('cityName').textContent = `${data.name}, ${data.sys.country}`;
+            document.getElementById('updateTime').textContent = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('weatherIcon').innerHTML = weatherIcons[data.weather[0].main] || weatherIcons['Clouds'];
+            document.getElementById('temperature').textContent = `${convertTemp(data.main.temp)}°`;
+            document.getElementById('description').textContent = translateWeather(data.weather[0].description);
+            document.getElementById('humidity').textContent = `${data.main.humidity}%`;
+            document.getElementById('windSpeed').textContent = `${data.wind.speed} m/s`;
+
+            updateFavoriteButton();
+        }
+
+        function displayForecast(data) {
+            const container = document.getElementById('forecastContainer');
+            const forecastDiv = document.getElementById('forecast');
+            container.classList.remove('hidden');
+            forecastDiv.innerHTML = '';
+
+            const dailyData = data.list.filter((item, index) => index % 8 === 0).slice(0, 5);
+
+            dailyData.forEach(day => {
+                const date = new Date(day.dt * 1000);
+                const dayName = date.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+                
+                const card = document.createElement('div');
+                card.className = 'bg-gradient-to-br from-pink-50 to-rose-50 rounded-xl p-4 text-center hover:shadow-lg transition-all forecast-card';
+                card.innerHTML = `
+                    <p class="font-semibold text-gray-800 mb-3 forecast-date">${dayName}</p>
+                    <div class="text-4xl mb-3 text-pink-400">${weatherIcons[day.weather[0].main] || weatherIcons['Clouds']}</div>
+                    <p class="text-2xl font-bold text-gray-800 mb-1 forecast-temp">${convertTemp(day.main.temp)}°</p>
+                    <p class="text-sm text-gray-600 forecast-minmax">${convertTemp(day.main.temp_min)}° / ${convertTemp(day.main.temp_max)}°</p>
+                    <p class="text-xs text-gray-600 capitalize mt-2 forecast-desc">${translateWeather(day.weather[0].description)}</p>
+                `;
+                forecastDiv.appendChild(card);
+            });
+        }
+
+        function handleSearchInput(event) {
+            const value = event.target.value;
+            const suggestionsDiv = document.getElementById('suggestions');
+
+            if (value.length > 1) {
+                const filtered = popularCities.filter(city => 
+                    city.toLowerCase().includes(value.toLowerCase())
+                );
+                
+                if (filtered.length > 0) {
+                    suggestionsDiv.innerHTML = filtered.map(city => 
+                        `<div class="suggestion-item px-4 py-2 cursor-pointer text-gray-800" onclick="selectCity('${city}')">${city}</div>`
+                    ).join('');
+                    suggestionsDiv.classList.remove('hidden');
+                } else {
+                    suggestionsDiv.classList.add('hidden');
+                }
+            } else {
+                suggestionsDiv.classList.add('hidden');
+            }
+
+            if (event.key === 'Enter' && value) {
+                fetchWeather(value);
+                suggestionsDiv.classList.add('hidden');
+            }
+        }
+
+        function selectCity(city) {
+            document.getElementById('searchInput').value = city;
+            document.getElementById('suggestions').classList.add('hidden');
+            fetchWeather(city);
+        }
+
+        function refreshWeather() {
+            if (currentCity) {
+                fetchWeather(currentCity);
+            }
+        }
+
+        function toggleUnit() {
+            isCelsius = !isCelsius;
+            document.getElementById('unitBtn').textContent = `°${isCelsius ? 'C' : 'F'}`;
+            
+            if (currentWeatherData) {
+                displayCurrentWeather(currentWeatherData);
+                fetchForecast(currentCity);
+            }
+        }
+
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            const body = document.body;
+            const themeBtn = document.getElementById('themeBtn');
+            
+            if (isDarkMode) {
+                body.classList.remove('gradient-bg');
+                body.classList.add('dark-mode');
+                themeBtn.innerHTML = '<i class="fas fa-sun"></i>';
+            } else {
+                body.classList.remove('dark-mode');
+                body.classList.add('gradient-bg');
+                themeBtn.innerHTML = '<i class="fas fa-moon"></i>';
+            }
+        }
+
+        function toggleFavorite() {
+            if (!currentWeatherData) return;
+            
+            const cityName = currentWeatherData.name;
+            const index = favorites.indexOf(cityName);
+            
+            if (index > -1) {
+                favorites.splice(index, 1);
+            } else {
+                favorites.push(cityName);
+            }
+            
+            updateFavorites();
+            updateFavoriteButton();
+        }
+
+        function updateFavoriteButton() {
+            if (!currentWeatherData) return;
+            
+            const btn = document.getElementById('favoriteBtn');
+            const cityName = currentWeatherData.name;
+            
+            if (favorites.includes(cityName)) {
+                btn.innerHTML = '<i class="fas fa-heart text-2xl text-pink-500"></i>';
+            } else {
+                btn.innerHTML = '<i class="far fa-heart text-2xl"></i>';
+            }
+        }
+
+        function updateFavorites() {
+            const container = document.getElementById('favoritesContainer');
+            const list = document.getElementById('favoritesList');
+            
+            if (favorites.length > 0) {
+                container.classList.remove('hidden');
+                list.innerHTML = favorites.map(city => 
+                    `<button onclick="fetchWeather('${city}')" class="px-3 py-1 bg-white/80 text-gray-800 rounded-full text-sm shadow-sm hover:shadow-md transition-all fav-btn">${city}</button>`
+                ).join('');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        function startAutoRefresh() {
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+            }
+            
+            autoRefreshInterval = setInterval(() => {
+                if (currentCity) {
+                    console.log('Auto-refreshing weather data...');
+                    fetchWeather(currentCity);
+                }
+            }, 300000);
+        }
+
+        window.onload = function() {
+            fetchWeather('Jakarta');
+            startAutoRefresh();
+        };
+    </script>
+</body>
+</html>
